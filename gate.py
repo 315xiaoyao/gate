@@ -13,7 +13,7 @@ from websocket import WebSocketApp
 
 try:
     import tkinter as tk
-    from tkinter import font
+    from tkinter import font, ttk, messagebox
 except ImportError:
     print("需要安装tkinter")
     sys.exit(1)
@@ -26,6 +26,7 @@ ticker_data = {}
 positions = {}
 config = {}
 config_file = 'config.json'
+main_ui = None
 
 DEFAULT_CONFIG = {
     "api_key": "YOUR_API_KEY",
@@ -33,10 +34,7 @@ DEFAULT_CONFIG = {
     "transparency": 100,
     "window_x": 100,
     "window_y": 100,
-    "positions": [
-        {"contract": "ETH_USDT", "entry_price": 3000, "quantity": 0.1, "direction": "long"},
-        {"contract": "BTC_USDT", "entry_price": 60000, "quantity": 0.01, "direction": "short"}
-    ]
+    "positions": []
 }
 
 
@@ -132,6 +130,176 @@ class GateWebSocketApp(WebSocketApp):
         self._request(channel, "unsubscribe", payload, auth_required)
 
 
+class ConfigDialog:
+    def __init__(self, parent):
+        self.dialog = tk.Toplevel(parent)
+        self.dialog.title("配置")
+        self.dialog.geometry("500x400")
+        self.dialog.attributes('-topmost', True)
+        self.dialog.transient(parent)
+        self.dialog.grab_set()
+        
+        self.create_widgets()
+        
+    def create_widgets(self):
+        main_frame = ttk.Frame(self.dialog, padding=10)
+        main_frame.pack(fill=tk.BOTH, expand=True)
+        
+        ttk.Label(main_frame, text="透明度 (0-100):").grid(row=0, column=0, sticky=tk.W, pady=5)
+        self.transparency_var = tk.StringVar(value=str(config.get('transparency', 100)))
+        ttk.Entry(main_frame, textvariable=self.transparency_var, width=10).grid(row=0, column=1, sticky=tk.W, pady=5)
+        
+        ttk.Label(main_frame, text="API Key:").grid(row=1, column=0, sticky=tk.W, pady=5)
+        self.api_key_var = tk.StringVar(value=config.get('api_key', ''))
+        ttk.Entry(main_frame, textvariable=self.api_key_var, width=40).grid(row=1, column=1, sticky=tk.W, pady=5)
+        
+        ttk.Label(main_frame, text="API Secret:").grid(row=2, column=0, sticky=tk.W, pady=5)
+        self.api_secret_var = tk.StringVar(value=config.get('api_secret', ''))
+        ttk.Entry(main_frame, textvariable=self.api_secret_var, width=40).grid(row=2, column=1, sticky=tk.W, pady=5)
+        
+        ttk.Label(main_frame, text="持仓配置:").grid(row=3, column=0, columnspan=2, sticky=tk.W, pady=(15, 5))
+        
+        columns = ('contract', 'entry_price', 'quantity', 'direction')
+        self.tree = ttk.Treeview(main_frame, columns=columns, show='headings', height=8)
+        self.tree.heading('contract', text='合约')
+        self.tree.heading('entry_price', text='开仓价')
+        self.tree.heading('quantity', text='数量')
+        self.tree.heading('direction', text='方向')
+        self.tree.column('contract', width=100)
+        self.tree.column('entry_price', width=100)
+        self.tree.column('quantity', width=80)
+        self.tree.column('direction', width=60)
+        self.tree.grid(row=4, column=0, columnspan=2, pady=5, sticky=tk.EW)
+        
+        scrollbar = ttk.Scrollbar(main_frame, orient=tk.VERTICAL, command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scrollbar.set)
+        scrollbar.grid(row=4, column=2, sticky=tk.NS)
+        
+        self.load_positions()
+        
+        btn_frame = ttk.Frame(main_frame)
+        btn_frame.grid(row=5, column=0, columnspan=2, pady=5)
+        
+        ttk.Button(btn_frame, text="添加", command=self.add_position).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_frame, text="编辑", command=self.edit_position).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_frame, text="删除", command=self.delete_position).pack(side=tk.LEFT, padx=5)
+        
+        save_btn = ttk.Button(main_frame, text="保存并关闭", command=self.save_and_close)
+        save_btn.grid(row=6, column=0, columnspan=2, pady=15)
+        
+        main_frame.columnconfigure(1, weight=1)
+        
+    def load_positions(self):
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+        for pos in config.get('positions', []):
+            self.tree.insert('', tk.END, values=(
+                pos.get('contract', ''),
+                pos.get('entry_price', 0),
+                pos.get('quantity', 0),
+                pos.get('direction', 'long')
+            ))
+    
+    def add_position(self):
+        self.show_position_dialog()
+    
+    def edit_position(self):
+        selected = self.tree.selection()
+        if not selected:
+            messagebox.showwarning("提示", "请先选择要编辑的持仓")
+            return
+        item = self.tree.item(selected[0])
+        self.show_position_dialog(item['values'])
+    
+    def delete_position(self):
+        selected = self.tree.selection()
+        if not selected:
+            messagebox.showwarning("提示", "请先选择要删除的持仓")
+            return
+        if messagebox.askyesno("确认", "确定要删除这个持仓吗？"):
+            self.tree.delete(selected[0])
+    
+    def show_position_dialog(self, values=None):
+        dialog = tk.Toplevel(self.dialog)
+        dialog.title("添加持仓" if values is None else "编辑持仓")
+        dialog.geometry("300x180")
+        dialog.attributes('-topmost', True)
+        dialog.transient(self.dialog)
+        dialog.grab_set()
+        
+        frame = ttk.Frame(dialog, padding=10)
+        frame.pack(fill=tk.BOTH, expand=True)
+        
+        ttk.Label(frame, text="合约 (如 ETH_USDT):").grid(row=0, column=0, sticky=tk.W, pady=5)
+        contract_var = tk.StringVar(value=values[0] if values else '')
+        ttk.Entry(frame, textvariable=contract_var).grid(row=0, column=1, pady=5)
+        
+        ttk.Label(frame, text="开仓价格:").grid(row=1, column=0, sticky=tk.W, pady=5)
+        entry_price_var = tk.StringVar(value=values[1] if values else '0')
+        ttk.Entry(frame, textvariable=entry_price_var).grid(row=1, column=1, pady=5)
+        
+        ttk.Label(frame, text="数量:").grid(row=2, column=0, sticky=tk.W, pady=5)
+        quantity_var = tk.StringVar(value=values[2] if values else '0')
+        ttk.Entry(frame, textvariable=quantity_var).grid(row=2, column=1, pady=5)
+        
+        ttk.Label(frame, text="方向:").grid(row=3, column=0, sticky=tk.W, pady=5)
+        direction_var = tk.StringVar(value=values[3] if values else 'long')
+        ttk.Combobox(frame, textvariable=direction_var, values=['long', 'short'], state='readonly', width=17).grid(row=3, column=1, pady=5)
+        
+        def save():
+            try:
+                contract = contract_var.get().strip()
+                entry_price = float(entry_price_var.get())
+                quantity = float(quantity_var.get())
+                direction = direction_var.get()
+                
+                if not contract:
+                    messagebox.showwarning("提示", "请输入合约名称")
+                    return
+                
+                if values:
+                    selected = self.tree.selection()
+                    self.tree.item(selected[0], values=(contract, entry_price, quantity, direction))
+                else:
+                    self.tree.insert('', tk.END, values=(contract, entry_price, quantity, direction))
+                
+                dialog.destroy()
+            except ValueError:
+                messagebox.showerror("错误", "请输入有效的数字")
+        
+        ttk.Button(frame, text="保存", command=save).grid(row=4, column=0, columnspan=2, pady=15)
+    
+    def save_and_close(self):
+        try:
+            config['transparency'] = int(self.transparency_var.get())
+            config['api_key'] = self.api_key_var.get()
+            config['api_secret'] = self.api_secret_var.get()
+            
+            config['positions'] = []
+            for item in self.tree.get_children():
+                values = self.tree.item(item)['values']
+                config['positions'].append({
+                    'contract': values[0],
+                    'entry_price': float(values[1]),
+                    'quantity': float(values[2]),
+                    'direction': values[3]
+                })
+            
+            global positions
+            positions = {p['contract']: p for p in config['positions']}
+            
+            save_config()
+            
+            if main_ui:
+                main_ui.update_transparency()
+                main_ui.resubscribe()
+            
+            self.dialog.destroy()
+            
+        except ValueError:
+            messagebox.showerror("错误", "请输入有效的数值")
+
+
 class ProfitMonitorUI:
     def __init__(self, root):
         self.root = root
@@ -152,6 +320,14 @@ class ProfitMonitorUI:
         
         self.root.bind('<Control-g>', self.toggle_visibility)
         self.root.bind('<Escape>', self.close_app)
+        self.root.bind('<Button-1>', self.start_move)
+        self.root.bind('<B1-Motion>', self.do_move)
+        self.root.bind('<ButtonRelease-1>', self.stop_move)
+        self.root.bind('<Double-Button-1>', self.show_config)
+        self.root.bind('<Button-3>', self.show_menu)
+        
+        self.drag_start_x = 0
+        self.drag_start_y = 0
         
         self.visible = True
         
@@ -159,6 +335,37 @@ class ProfitMonitorUI:
         logger.info(f"窗口已创建，位置: ({window_x}, {window_y})")
         
         self.update_ui()
+
+    def start_move(self, event):
+        self.drag_start_x = event.x
+        self.drag_start_y = event.y
+
+    def do_move(self, event):
+        x = self.root.winfo_x() + event.x - self.drag_start_x
+        y = self.root.winfo_y() + event.y - self.drag_start_y
+        self.root.geometry(f"+{x}+{y}")
+
+    def stop_move(self, event):
+        config['window_x'] = self.root.winfo_x()
+        config['window_y'] = self.root.winfo_y()
+
+    def show_menu(self, event):
+        menu = tk.Menu(self.root, tearoff=0)
+        menu.add_command(label="配置", command=self.show_config)
+        menu.add_command(label="隐藏 (Ctrl+G)", command=self.toggle_visibility)
+        menu.add_separator()
+        menu.add_command(label="退出", command=self.close_app)
+        menu.post(event.x_root, event.y_root)
+
+    def show_config(self, event=None):
+        ConfigDialog(self.root)
+
+    def update_transparency(self):
+        self.transparency = config.get('transparency', 100) / 100.0
+        self.root.attributes('-alpha', self.transparency)
+
+    def resubscribe(self):
+        pass
 
     def update_ui(self):
         items = []
@@ -180,7 +387,7 @@ class ProfitMonitorUI:
             total_str = f"Total: {total_profit:.2f} USDT"
             display_text = " | ".join(items) + " | " + total_str
         else:
-            display_text = "等待数据..."
+            display_text = "等待数据... (双击配置)"
         
         self.label.config(text=display_text)
         
@@ -194,6 +401,8 @@ class ProfitMonitorUI:
             self.root.withdraw()
 
     def close_app(self, event=None):
+        config['window_x'] = self.root.winfo_x()
+        config['window_y'] = self.root.winfo_y()
         save_config()
         event.set()
         self.root.destroy()
@@ -241,12 +450,12 @@ if __name__ == "__main__":
     load_config()
     
     root = tk.Tk()
-    ui = ProfitMonitorUI(root)
+    main_ui = ProfitMonitorUI(root)
     
     ws_thread = threading.Thread(target=start_websocket, daemon=True)
     ws_thread.start()
     
-    logger.info("UI已启动，请查看屏幕左上角")
+    logger.info("UI已启动")
     
     try:
         root.mainloop()
