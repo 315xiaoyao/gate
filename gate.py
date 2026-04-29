@@ -18,6 +18,13 @@ except ImportError:
     print("需要安装tkinter")
     sys.exit(1)
 
+try:
+    import keyboard
+    HAS_KEYBOARD = True
+except ImportError:
+    HAS_KEYBOARD = False
+    print("提示: 安装keyboard库可支持全局老板键: pip install keyboard")
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -31,7 +38,7 @@ main_ui = None
 DEFAULT_CONFIG = {
     "api_key": "YOUR_API_KEY",
     "api_secret": "YOUR_API_SECRET",
-    "transparency": 100,
+    "transparency": 95,
     "window_x": 100,
     "window_y": 100,
     "positions": []
@@ -134,7 +141,8 @@ class ConfigDialog:
     def __init__(self, parent):
         self.dialog = tk.Toplevel(parent)
         self.dialog.title("配置")
-        self.dialog.geometry("500x400")
+        self.dialog.geometry("520x420")
+        self.dialog.configure(bg='#f5f5f5')
         self.dialog.attributes('-topmost', True)
         self.dialog.transient(parent)
         self.dialog.grab_set()
@@ -142,30 +150,35 @@ class ConfigDialog:
         self.create_widgets()
         
     def create_widgets(self):
-        main_frame = ttk.Frame(self.dialog, padding=10)
+        style = ttk.Style()
+        style.configure('Custom.TFrame', background='#f5f5f5')
+        style.configure('Custom.TLabel', background='#f5f5f5', font=('Microsoft YaHei UI', 10))
+        style.configure('Custom.TButton', font=('Microsoft YaHei UI', 9))
+        
+        main_frame = ttk.Frame(self.dialog, padding=15, style='Custom.TFrame')
         main_frame.pack(fill=tk.BOTH, expand=True)
         
-        ttk.Label(main_frame, text="透明度 (0-100):").grid(row=0, column=0, sticky=tk.W, pady=5)
-        self.transparency_var = tk.StringVar(value=str(config.get('transparency', 100)))
-        ttk.Entry(main_frame, textvariable=self.transparency_var, width=10).grid(row=0, column=1, sticky=tk.W, pady=5)
+        ttk.Label(main_frame, text="透明度 (0-100):", style='Custom.TLabel').grid(row=0, column=0, sticky=tk.W, pady=8)
+        self.transparency_var = tk.StringVar(value=str(config.get('transparency', 95)))
+        ttk.Entry(main_frame, textvariable=self.transparency_var, width=15, font=('Microsoft YaHei UI', 10)).grid(row=0, column=1, sticky=tk.W, pady=8)
         
-        ttk.Label(main_frame, text="API Key:").grid(row=1, column=0, sticky=tk.W, pady=5)
+        ttk.Label(main_frame, text="API Key:", style='Custom.TLabel').grid(row=1, column=0, sticky=tk.W, pady=8)
         self.api_key_var = tk.StringVar(value=config.get('api_key', ''))
-        ttk.Entry(main_frame, textvariable=self.api_key_var, width=40).grid(row=1, column=1, sticky=tk.W, pady=5)
+        ttk.Entry(main_frame, textvariable=self.api_key_var, width=45, font=('Microsoft YaHei UI', 10)).grid(row=1, column=1, sticky=tk.W, pady=8)
         
-        ttk.Label(main_frame, text="API Secret:").grid(row=2, column=0, sticky=tk.W, pady=5)
+        ttk.Label(main_frame, text="API Secret:", style='Custom.TLabel').grid(row=2, column=0, sticky=tk.W, pady=8)
         self.api_secret_var = tk.StringVar(value=config.get('api_secret', ''))
-        ttk.Entry(main_frame, textvariable=self.api_secret_var, width=40).grid(row=2, column=1, sticky=tk.W, pady=5)
+        ttk.Entry(main_frame, textvariable=self.api_secret_var, width=45, font=('Microsoft YaHei UI', 10)).grid(row=2, column=1, sticky=tk.W, pady=8)
         
-        ttk.Label(main_frame, text="持仓配置:").grid(row=3, column=0, columnspan=2, sticky=tk.W, pady=(15, 5))
+        ttk.Label(main_frame, text="持仓配置:", style='Custom.TLabel').grid(row=3, column=0, columnspan=2, sticky=tk.W, pady=(20, 8))
         
         columns = ('contract', 'entry_price', 'quantity', 'direction')
-        self.tree = ttk.Treeview(main_frame, columns=columns, show='headings', height=8)
+        self.tree = ttk.Treeview(main_frame, columns=columns, show='headings', height=8, font=('Microsoft YaHei UI', 9))
         self.tree.heading('contract', text='合约')
         self.tree.heading('entry_price', text='开仓价')
         self.tree.heading('quantity', text='数量')
         self.tree.heading('direction', text='方向')
-        self.tree.column('contract', width=100)
+        self.tree.column('contract', width=120)
         self.tree.column('entry_price', width=100)
         self.tree.column('quantity', width=80)
         self.tree.column('direction', width=60)
@@ -177,15 +190,15 @@ class ConfigDialog:
         
         self.load_positions()
         
-        btn_frame = ttk.Frame(main_frame)
-        btn_frame.grid(row=5, column=0, columnspan=2, pady=5)
+        btn_frame = ttk.Frame(main_frame, style='Custom.TFrame')
+        btn_frame.grid(row=5, column=0, columnspan=2, pady=10)
         
-        ttk.Button(btn_frame, text="添加", command=self.add_position).pack(side=tk.LEFT, padx=5)
-        ttk.Button(btn_frame, text="编辑", command=self.edit_position).pack(side=tk.LEFT, padx=5)
-        ttk.Button(btn_frame, text="删除", command=self.delete_position).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_frame, text="添加", command=self.add_position, style='Custom.TButton').pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_frame, text="编辑", command=self.edit_position, style='Custom.TButton').pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_frame, text="删除", command=self.delete_position, style='Custom.TButton').pack(side=tk.LEFT, padx=5)
         
-        save_btn = ttk.Button(main_frame, text="保存并关闭", command=self.save_and_close)
-        save_btn.grid(row=6, column=0, columnspan=2, pady=15)
+        save_btn = ttk.Button(main_frame, text="保存并关闭", command=self.save_and_close, style='Custom.TButton')
+        save_btn.grid(row=6, column=0, columnspan=2, pady=20)
         
         main_frame.columnconfigure(1, weight=1)
         
@@ -222,29 +235,30 @@ class ConfigDialog:
     def show_position_dialog(self, values=None):
         dialog = tk.Toplevel(self.dialog)
         dialog.title("添加持仓" if values is None else "编辑持仓")
-        dialog.geometry("300x180")
+        dialog.geometry("320x200")
+        dialog.configure(bg='#f5f5f5')
         dialog.attributes('-topmost', True)
         dialog.transient(self.dialog)
         dialog.grab_set()
         
-        frame = ttk.Frame(dialog, padding=10)
+        frame = ttk.Frame(dialog, padding=15, style='Custom.TFrame')
         frame.pack(fill=tk.BOTH, expand=True)
         
-        ttk.Label(frame, text="合约 (如 ETH_USDT):").grid(row=0, column=0, sticky=tk.W, pady=5)
+        ttk.Label(frame, text="合约 (如 ETH_USDT):", style='Custom.TLabel').grid(row=0, column=0, sticky=tk.W, pady=6)
         contract_var = tk.StringVar(value=values[0] if values else '')
-        ttk.Entry(frame, textvariable=contract_var).grid(row=0, column=1, pady=5)
+        ttk.Entry(frame, textvariable=contract_var, font=('Microsoft YaHei UI', 10)).grid(row=0, column=1, pady=6)
         
-        ttk.Label(frame, text="开仓价格:").grid(row=1, column=0, sticky=tk.W, pady=5)
+        ttk.Label(frame, text="开仓价格:", style='Custom.TLabel').grid(row=1, column=0, sticky=tk.W, pady=6)
         entry_price_var = tk.StringVar(value=values[1] if values else '0')
-        ttk.Entry(frame, textvariable=entry_price_var).grid(row=1, column=1, pady=5)
+        ttk.Entry(frame, textvariable=entry_price_var, font=('Microsoft YaHei UI', 10)).grid(row=1, column=1, pady=6)
         
-        ttk.Label(frame, text="数量:").grid(row=2, column=0, sticky=tk.W, pady=5)
+        ttk.Label(frame, text="数量:", style='Custom.TLabel').grid(row=2, column=0, sticky=tk.W, pady=6)
         quantity_var = tk.StringVar(value=values[2] if values else '0')
-        ttk.Entry(frame, textvariable=quantity_var).grid(row=2, column=1, pady=5)
+        ttk.Entry(frame, textvariable=quantity_var, font=('Microsoft YaHei UI', 10)).grid(row=2, column=1, pady=6)
         
-        ttk.Label(frame, text="方向:").grid(row=3, column=0, sticky=tk.W, pady=5)
+        ttk.Label(frame, text="方向:", style='Custom.TLabel').grid(row=3, column=0, sticky=tk.W, pady=6)
         direction_var = tk.StringVar(value=values[3] if values else 'long')
-        ttk.Combobox(frame, textvariable=direction_var, values=['long', 'short'], state='readonly', width=17).grid(row=3, column=1, pady=5)
+        ttk.Combobox(frame, textvariable=direction_var, values=['long', 'short'], state='readonly', width=18, font=('Microsoft YaHei UI', 10)).grid(row=3, column=1, pady=6)
         
         def save():
             try:
@@ -267,7 +281,7 @@ class ConfigDialog:
             except ValueError:
                 messagebox.showerror("错误", "请输入有效的数字")
         
-        ttk.Button(frame, text="保存", command=save).grid(row=4, column=0, columnspan=2, pady=15)
+        ttk.Button(frame, text="保存", command=save, style='Custom.TButton').grid(row=4, column=0, columnspan=2, pady=20)
     
     def save_and_close(self):
         try:
@@ -308,17 +322,30 @@ class ProfitMonitorUI:
         self.root.attributes('-topmost', True)
         self.root.overrideredirect(True)
         
-        self.transparency = config.get('transparency', 100) / 100.0
+        self.transparency = config.get('transparency', 95) / 100.0
         self.root.attributes('-alpha', self.transparency)
         
-        self.label = tk.Label(root, text="启动中...", font=font.Font(family='Arial', size=14), bg='black', fg='white', padx=20, pady=10)
+        self.bg_color = '#2d2d2d'
+        self.fg_color = '#ffffff'
+        self.profit_color = '#4caf50'
+        self.loss_color = '#f44336'
+        
+        self.frame = tk.Frame(root, bg=self.bg_color, padx=15, pady=8)
+        self.frame.pack(fill=tk.BOTH, expand=True)
+        
+        self.label = tk.Label(
+            self.frame, 
+            text="启动中...", 
+            font=('Microsoft YaHei UI', 11), 
+            bg=self.bg_color, 
+            fg=self.fg_color
+        )
         self.label.pack()
         
         window_x = config.get('window_x', 100)
         window_y = config.get('window_y', 100)
         self.root.geometry(f"+{window_x}+{window_y}")
         
-        self.root.bind('<Control-g>', self.toggle_visibility)
         self.root.bind('<Escape>', self.close_app)
         self.root.bind('<Button-1>', self.start_move)
         self.root.bind('<B1-Motion>', self.do_move)
@@ -330,6 +357,9 @@ class ProfitMonitorUI:
         self.drag_start_y = 0
         
         self.visible = True
+        
+        if HAS_KEYBOARD:
+            keyboard.add_hotkey('ctrl+g', self.toggle_visibility)
         
         self.root.update()
         logger.info(f"窗口已创建，位置: ({window_x}, {window_y})")
@@ -350,18 +380,18 @@ class ProfitMonitorUI:
         config['window_y'] = self.root.winfo_y()
 
     def show_menu(self, event):
-        menu = tk.Menu(self.root, tearoff=0)
-        menu.add_command(label="配置", command=self.show_config)
-        menu.add_command(label="隐藏 (Ctrl+G)", command=self.toggle_visibility)
+        menu = tk.Menu(self.root, tearoff=0, font=('Microsoft YaHei UI', 9))
+        menu.add_command(label="⚙ 配置", command=self.show_config)
+        menu.add_command(label="👁 隐藏 (Ctrl+G)", command=self.toggle_visibility)
         menu.add_separator()
-        menu.add_command(label="退出", command=self.close_app)
+        menu.add_command(label="✕ 退出", command=self.close_app)
         menu.post(event.x_root, event.y_root)
 
     def show_config(self, event=None):
         ConfigDialog(self.root)
 
     def update_transparency(self):
-        self.transparency = config.get('transparency', 100) / 100.0
+        self.transparency = config.get('transparency', 95) / 100.0
         self.root.attributes('-alpha', self.transparency)
 
     def resubscribe(self):
@@ -379,24 +409,28 @@ class ProfitMonitorUI:
                 if profit is not None:
                     pos = positions[contract]
                     direction = 'L' if pos['direction'] == 'long' else 'S'
-                    profit_str = f"{profit:.2f}"
-                    items.append(f"{contract} {price:.2f} {direction} {profit_str}")
+                    profit_str = f"{profit:+.2f}"
+                    items.append((f"{contract} {price:.2f} {direction} {profit_str}", profit))
                     total_profit += profit
         
         if items:
-            total_str = f"Total: {total_profit:.2f} USDT"
-            display_text = " | ".join(items) + " | " + total_str
+            total_str = f"Total: {total_profit:+.2f} USDT"
+            display_parts = [item[0] for item in items]
+            display_text = "  |  ".join(display_parts) + "  |  " + total_str
+            fg = self.profit_color if total_profit >= 0 else self.loss_color
         else:
             display_text = "等待数据... (双击配置)"
+            fg = self.fg_color
         
-        self.label.config(text=display_text)
+        self.label.config(text=display_text, fg=fg)
         
         self.root.after(1000, self.update_ui)
 
-    def toggle_visibility(self, event=None):
+    def toggle_visibility(self):
         self.visible = not self.visible
         if self.visible:
             self.root.deiconify()
+            self.root.attributes('-topmost', True)
         else:
             self.root.withdraw()
 
@@ -405,6 +439,8 @@ class ProfitMonitorUI:
         config['window_y'] = self.root.winfo_y()
         save_config()
         event.set()
+        if HAS_KEYBOARD:
+            keyboard.unhook_all()
         self.root.destroy()
 
 
