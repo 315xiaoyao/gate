@@ -30,7 +30,9 @@ config_file = 'config.json'
 DEFAULT_CONFIG = {
     "api_key": "YOUR_API_KEY",
     "api_secret": "YOUR_API_SECRET",
-    "transparency": 90,
+    "transparency": 100,
+    "window_x": 100,
+    "window_y": 100,
     "positions": [
         {"contract": "ETH_USDT", "entry_price": 3000, "quantity": 0.1, "direction": "long"},
         {"contract": "BTC_USDT", "entry_price": 60000, "quantity": 0.01, "direction": "short"}
@@ -134,19 +136,27 @@ class ProfitMonitorUI:
     def __init__(self, root):
         self.root = root
         self.root.title("Gate Profit Monitor")
+        
         self.root.attributes('-topmost', True)
         self.root.overrideredirect(True)
         
-        self.transparency = config.get('transparency', 90) / 100.0
+        self.transparency = config.get('transparency', 100) / 100.0
         self.root.attributes('-alpha', self.transparency)
         
-        self.label = tk.Label(root, text="", font=font.Font(family='Arial', size=12), bg='#1a1a1a', fg='white')
-        self.label.pack(padx=10, pady=5)
+        self.label = tk.Label(root, text="启动中...", font=font.Font(family='Arial', size=14), bg='black', fg='white', padx=20, pady=10)
+        self.label.pack()
+        
+        window_x = config.get('window_x', 100)
+        window_y = config.get('window_y', 100)
+        self.root.geometry(f"+{window_x}+{window_y}")
         
         self.root.bind('<Control-g>', self.toggle_visibility)
         self.root.bind('<Escape>', self.close_app)
         
         self.visible = True
+        
+        self.root.update()
+        logger.info(f"窗口已创建，位置: ({window_x}, {window_y})")
         
         self.update_ui()
 
@@ -162,34 +172,17 @@ class ProfitMonitorUI:
                 if profit is not None:
                     pos = positions[contract]
                     direction = 'L' if pos['direction'] == 'long' else 'S'
-                    
-                    if profit >= 0:
-                        profit_color = '#00ff00'
-                    else:
-                        profit_color = '#ff0000'
-                    
                     profit_str = f"{profit:.2f}"
                     items.append(f"{contract} {price:.2f} {direction} {profit_str}")
                     total_profit += profit
         
         if items:
-            total_color = '#00ff00' if total_profit >= 0 else '#ff0000'
             total_str = f"Total: {total_profit:.2f} USDT"
-            items.append(total_str)
-            
-            text = " | ".join(items)
-            
-            parts = []
-            for item in items[:-1]:
-                if 'Total:' not in item:
-                    parts.append(item)
-            
-            display_text = " | ".join(parts) + " | " + total_str
+            display_text = " | ".join(items) + " | " + total_str
         else:
             display_text = "等待数据..."
         
         self.label.config(text=display_text)
-        self.root.geometry(f"{self.label.winfo_reqwidth() + 20}x{self.label.winfo_reqheight() + 10}")
         
         self.root.after(1000, self.update_ui)
 
@@ -252,6 +245,8 @@ if __name__ == "__main__":
     
     ws_thread = threading.Thread(target=start_websocket, daemon=True)
     ws_thread.start()
+    
+    logger.info("UI已启动，请查看屏幕左上角")
     
     try:
         root.mainloop()
